@@ -1,1 +1,8 @@
 chart-*.png
+# Terraform: state e segredos nunca vao pro git
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars
+function.zip
+bootstrap

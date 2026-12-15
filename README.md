@@ -90,6 +90,8 @@ money-savior-telegram-bot/
 │           ├── http/                # Envio de mensagens ao Telegram
 │           ├── id/                  # Gerador de ID dos gastos
 │           └── logger/              # slog com mascaramento de segredos
+├── terraform/                       # Infraestrutura AWS (tabela, Lambda, URL, IAM)
+├── Makefile                         # build-lambda, tf-plan, tf-apply, test
 ├── go.mod
 ├── go.sum
 └── README.md
@@ -383,8 +385,12 @@ curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 Prefira a Function URL: o fluxo de áudio pode levar mais de 30 segundos e o
 API Gateway corta a integração nesse limite, enquanto a Function URL espera a
-Lambda terminar. A infraestrutura (tabela, índice, função e permissões) ainda
-é criada à mão; o IaC é o próximo passo do roadmap.
+Lambda terminar.
+
+A infraestrutura inteira (tabela, índice, função, URL, permissões e logs) está
+descrita em Terraform na pasta `terraform/`, com o passo a passo no README de
+lá. Resumindo: `make build-lambda`, preencher o `terraform.tfvars` a partir do
+exemplo e `make tf-apply`.
 
 ---
 
@@ -432,7 +438,7 @@ As versões das dependências estão no `go.mod`.
 
 ## Roadmap Futuro
 
-- [x] Entrypoint Lambda com webhook validado por secret (deploy e IaC ainda pendentes)
+- [x] Entrypoint Lambda com webhook validado por secret e infraestrutura em Terraform (`terraform/`)
 - [ ] Consulta por áudio ("quanto gastei ontem?")
 - [ ] Filtro por categoria ("quanto gastei com uber no mês")
 - [ ] Mais formatos de período (semana passada, intervalos que cruzam o ano)
