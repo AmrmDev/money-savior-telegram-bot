@@ -1,0 +1,7 @@
+# Copie pra terraform.tfvars e preencha. O terraform.tfvars fica fora do git.
+telegram_bot_token      = "123456:token-do-botfather"
+groq_api_key            = "gsk_..."
+telegram_webhook_secret = "um-secret-longo-e-aleatorio"
+
+# Opcional: so voce usando o bot
+# allowed_user_id = "123456789"
