@@ -14,6 +14,7 @@ func setBaseEnv(t *testing.T) {
 	t.Setenv("AWS_LAMBDA_FUNCTION_NAME", "")
 	t.Setenv("ALLOWED_USER_ID", "")
 	t.Setenv("GROQ_API_KEY", "test-groq-key")
+	t.Setenv("TELEGRAM_WEBHOOK_SECRET", "")
 }
 
 func TestLoad_LogDefaultsOnLocal(t *testing.T) {
@@ -135,5 +136,26 @@ func TestLoad_ReadsGroqAPIKey(t *testing.T) {
 	}
 	if cfg.GroqAPIKey != "gsk-test" {
 		t.Errorf("unexpected key: %q", cfg.GroqAPIKey)
+	}
+}
+
+func TestLoad_WebhookSecretIsOptionalAndRead(t *testing.T) {
+	setBaseEnv(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.WebhookSecret != "" {
+		t.Errorf("expected empty secret by default, got %q", cfg.WebhookSecret)
+	}
+
+	t.Setenv("TELEGRAM_WEBHOOK_SECRET", "s3cret")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.WebhookSecret != "s3cret" {
+		t.Errorf("unexpected secret: %q", cfg.WebhookSecret)
 	}
 }

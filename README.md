@@ -67,9 +67,13 @@ Uma regra que organiza tudo: **formato é do controller, regra é do domain**. "
 money-savior-telegram-bot/
 ├── app/
 │   ├── local/
-│   │   └── main.go                  # Entrypoint local (polling) e montagem das peças
+│   │   └── main.go                  # Entrypoint local (polling)
+│   ├── lambda/
+│   │   └── main.go                  # Entrypoint de produção (webhook)
 │   └── src/
+│       ├── bootstrap/               # Montagem das peças, compartilhada pelos entrypoints
 │       ├── adapter/
+│       │   ├── webhook/             # Valida o secret do Telegram e entrega o update
 │       │   ├── handler/             # Roteamento e uma linha de log por mensagem
 │       │   ├── controller/          # Leitura de argumentos e validação de formato
 │       │   └── presenter/           # Textos, gráfico PNG e fontes embutidas (fonts/)
@@ -148,8 +152,8 @@ O `/index/*` é obrigatório: consultar um índice conta como outro recurso.
 
 ```bash
 # Clone o repositório
-git clone https://github.com/AmrmDev/the-money-savior-telegram-bot.git
-cd the-money-savior-telegram-bot
+git clone https://github.com/AmrmDev/money-savior-telegram-bot.git
+cd money-savior-telegram-bot
 
 # Instale as dependências
 go mod download
@@ -245,7 +249,9 @@ Dois princípios guiam essa parte:
 | `TELEGRAM_BOT_TOKEN` | Token do bot do Telegram | Sim |
 | `TABLE_NAME` | Nome da tabela do DynamoDB | Sim |
 | `AWS_REGION` | Região da AWS (ex.: `us-east-1`) | Sim |
-| `GROQ_API_KEY` | Chave da API da Groq (transcrição e interpretação dos áudios) | Para áudio |
+| `GROQ_API_KEY` | Chave da API da Groq (transcrição e interpretação dos áudios) | Sim |
+| `TELEGRAM_WEBHOOK_SECRET` | Secret registrado no `setWebhook`, conferido em toda chamada | Só na Lambda |
+| `ALLOWED_USER_ID` | Se definido, só esse usuário do Telegram é atendido | Não |
 | `AWS_PROFILE` | Perfil das credenciais da AWS (só no modo local) | Não |
 | `LOG_LEVEL` | `debug`, `info`, `warn` ou `error` (padrão: `info`) | Não |
 | `LOG_FORMAT` | `text` ou `json` (padrão: `json` na Lambda, `text` no resto) | Não |
@@ -349,6 +355,39 @@ Na Lambda, a saída em JSON vai para o CloudWatch e permite filtrar por campo (`
 
 ---
 
+## Produção (Lambda)
+
+O entrypoint de produção é `app/lambda`: cada invocação trata um update do
+Telegram, com o bot montado uma vez e reaproveitado nas invocações quentes.
+Ele se recusa a subir sem `TELEGRAM_WEBHOOK_SECRET` e rejeita com 401 qualquer
+chamada cujo header `X-Telegram-Bot-Api-Secret-Token` não confira, então o
+endpoint pode ficar público sem ficar aberto. Depois de autenticada, a
+resposta é sempre 200: um erro faria o Telegram reenviar o update e um gasto
+poderia ser registrado duas vezes.
+
+Build do artefato (runtime `provided.al2023`, arquitetura arm64):
+
+```bash
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o bootstrap ./app/lambda
+zip function.zip bootstrap
+```
+
+A URL da função (Lambda Function URL com auth `NONE`, ou um HTTP API do API
+Gateway em payload 2.0) é registrada no Telegram com o mesmo secret:
+
+```bash
+curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
+  -d "url=<URL_DA_FUNCAO>" \
+  -d "secret_token=$TELEGRAM_WEBHOOK_SECRET"
+```
+
+Prefira a Function URL: o fluxo de áudio pode levar mais de 30 segundos e o
+API Gateway corta a integração nesse limite, enquanto a Function URL espera a
+Lambda terminar. A infraestrutura (tabela, índice, função e permissões) ainda
+é criada à mão; o IaC é o próximo passo do roadmap.
+
+---
+
 ## Testes
 
 ```bash
@@ -393,7 +432,7 @@ As versões das dependências estão no `go.mod`.
 
 ## Roadmap Futuro
 
-- [ ] Deploy em AWS Lambda (webhook via API Gateway) com o novo código
+- [x] Entrypoint Lambda com webhook validado por secret (deploy e IaC ainda pendentes)
 - [ ] Consulta por áudio ("quanto gastei ontem?")
 - [ ] Filtro por categoria ("quanto gastei com uber no mês")
 - [ ] Mais formatos de período (semana passada, intervalos que cruzam o ano)
