@@ -12,6 +12,10 @@ type Config struct {
 	TelegramToken string
 	TableName     string
 	GroqAPIKey    string
+	// WebhookSecret is the secret_token registered with Telegram's
+	// setWebhook. Only the Lambda entrypoint needs it, and it refuses to
+	// start without one; local polling leaves it empty.
+	WebhookSecret string
 
 	AllowedUserID int64
 	LogLevel      string
@@ -43,6 +47,7 @@ func Load() (Config, error) {
 		TelegramToken: token,
 		TableName:     table,
 		GroqAPIKey:    groqKey,
+		WebhookSecret: os.Getenv("TELEGRAM_WEBHOOK_SECRET"),
 		AllowedUserID: allowedUserID,
 		LogLevel:      optional("LOG_LEVEL", "info"),
 		LogFormat:     optional("LOG_FORMAT", defaultLogFormat()),
